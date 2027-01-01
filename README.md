@@ -2,9 +2,10 @@
 
 CI-driven ROM porting repository for **Nokia 6.1 (`PL2` / `PL2_sprout`, SDM630/SDM660, Kernel 4.4, A/B)** running **NothingOS 2.0.x (Android 13 / SDK 33)** over a **PixelExperience 13** vendor/boot base.
 
-## Base Components (`base` Release)
-- **`boot.img` & `vendor.img`**: Extracted from `PixelExperience_PL2-13.0-20240129-2140-OFFICIAL.zip` (`ota-type=AB`, Kernel 4.4)
-- **`system.zip`**: NothingOS 2.0.x Treble/Phh GSI (`ext4`, sparse `2.77 GiB` / raw `2.91 GiB`, fits PL2 `3.00 GiB` `system` partition)
+## Base Components
+- **`boot.img` & `vendor.img` & `system.zip`**: Hosted on the [`base` release](https://github.com/Nokia-Playground/nos.port.plate.two/releases/tag/base) (`base-assets.sha256` verified in CI)
+- **`PrebuiltGmsCoreSc.apk`**: Hosted on the [`gmscore-base` release](https://github.com/Nokia-Playground/nos.port.plate.two/releases/tag/gmscore-base)
+- **Prebuilt Kernel `boot.img`**: Downloaded in CI from `BOOT_IMG_URL` in [`.github/workflows/build.yml`](.github/workflows/build.yml) (`PL2-A13-Kernel-v11/boot.img`)
 
 ## Repository Layout
 - `device/pl2/config.json` — Partition budgets (`system`: 3.00 GiB, `vendor`: 1.00 GiB, `boot`: 40 MiB)
