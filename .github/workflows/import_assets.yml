@@ -1,0 +1,86 @@
+name: Import Base Assets from Previous Repo
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_repo:
+        description: "Source GitHub repository (owner/repo)"
+        required: true
+        default: "Nokia-Playground/NothingOs-pl2-2.0.x"
+      include_gmscore:
+        description: "Also copy gmscore-base (PrebuiltGmsCoreSc.apk)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  import-assets:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download and verify base release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_REPO: ${{ inputs.source_repo }}
+        run: |
+          mkdir -p import/base
+          gh release download base -R "${SOURCE_REPO}" -D import/base
+          cp base-assets.sha256 import/base/
+          (cd import/base && sha256sum -c base-assets.sha256)
+          ls -lh import/base/
+
+      - name: Publish base release in this repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view base -R "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload base import/base/boot.img import/base/vendor.img import/base/system.zip import/base/base-assets.sha256 --clobber -R "${{ github.repository }}"
+          else
+            gh release create base import/base/boot.img import/base/vendor.img import/base/system.zip import/base/base-assets.sha256 \
+              --title "Base Assets (boot.img, vendor.img, system.zip)" \
+              --notes "Imported from ${{ inputs.source_repo }} release \`base\` and verified against \`base-assets.sha256\`." \
+              -R "${{ github.repository }}"
+          fi
+
+      - name: Download and verify gmscore-base asset
+        if: inputs.include_gmscore
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_REPO: ${{ inputs.source_repo }}
+        run: |
+          mkdir -p import/gmscore
+          gh release download gmscore-base -R "${SOURCE_REPO}" \
+            -p PrebuiltGmsCoreSc.apk \
+            -D import/gmscore
+          echo "bce79e48ada5135d752ff605bbdfb4ed188a5dc99e0816417ed07cf6e00cf89d  import/gmscore/PrebuiltGmsCoreSc.apk" | sha256sum -c -
+          ls -lh import/gmscore/
+
+      - name: Publish gmscore-base release in this repository
+        if: inputs.include_gmscore
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view gmscore-base -R "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload gmscore-base import/gmscore/PrebuiltGmsCoreSc.apk --clobber -R "${{ github.repository }}"
+          else
+            gh release create gmscore-base import/gmscore/PrebuiltGmsCoreSc.apk \
+              --title "PixelExperience GmsCore Base" \
+              --notes "Imported from ${{ inputs.source_repo }} release \`gmscore-base\` (\`PrebuiltGmsCoreSc.apk\`)." \
+              -R "${{ github.repository }}"
+          fi
+
+      - name: Write import summary
+        run: |
+          {
+            echo "## Asset Import Complete"
+            echo "- **Source:** \`${{ inputs.source_repo }}\`"
+            echo "- **Target:** \`${{ github.repository }}\`"
+            echo "- **base release:** https://github.com/${{ github.repository }}/releases/tag/base"
+            if [[ "${{ inputs.include_gmscore }}" == "true" ]]; then
+              echo "- **gmscore-base release:** https://github.com/${{ github.repository }}/releases/tag/gmscore-base"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
