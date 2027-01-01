@@ -22,7 +22,7 @@ on:
       - "v*"
 
 env:
-  BOOT_IMG_URL: "https://github.com/Nokia-Playground/android_kernel_nokia_sdm660/releases/download/PL2-A13-Kernel-v11/boot.img"
+  BOOT_IMG_URL: "https://github.com/Nokia-Playground/android_kernel_nokia_sdm660_419/releases/download/arrow-419-pl2-run24/arrow_boot_24.img"
 
 permissions:
   contents: write
