@@ -26,21 +26,25 @@ if [ -d "$BW" ]; then
     echo bw_hwmon > "$BW/governor"
     sleep 0.2
     echo 381 > "$BW/min_freq"
-    echo 10 > "$BW/polling_interval"
+    # Lower bw_hwmon/sample_ms BEFORE polling_interval (governor_bw_hwmon.c rejects
+    # polling_interval < sample_ms with -EINVAL). Hold ramp-down longer (down_count=10,
+    # decay_rate=20, down_thres=15, hyst_length=16) so 10 ms polling keeps fast ramp-up
+    # and low idle residency without dropping DDR mid-animation between frames.
     if [ -d "$BW/bw_hwmon" ]; then
         echo 10 > "$BW/bw_hwmon/sample_ms"
         echo 30 > "$BW/bw_hwmon/io_percent"
         echo 5 > "$BW/bw_hwmon/up_thres"
         echo 150 > "$BW/bw_hwmon/up_scale"
-        echo 20 > "$BW/bw_hwmon/down_thres"
-        echo 4 > "$BW/bw_hwmon/down_count"
-        echo 40 > "$BW/bw_hwmon/decay_rate"
+        echo 15 > "$BW/bw_hwmon/down_thres"
+        echo 10 > "$BW/bw_hwmon/down_count"
+        echo 20 > "$BW/bw_hwmon/decay_rate"
         echo 200 > "$BW/bw_hwmon/guard_band_mbps"
         echo 20 > "$BW/bw_hwmon/hist_memory"
         echo 2 > "$BW/bw_hwmon/hyst_trigger_count"
-        echo 10 > "$BW/bw_hwmon/hyst_length"
+        echo 16 > "$BW/bw_hwmon/hyst_length"
         echo 400 > "$BW/bw_hwmon/idle_mbps"
     fi
+    echo 10 > "$BW/polling_interval"
 fi
 
 for c in 0 4; do

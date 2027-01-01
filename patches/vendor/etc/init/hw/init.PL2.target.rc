@@ -124,9 +124,7 @@ on property:vendor.post_boot.parsed=1
     write /sys/class/kgsl/kgsl-3d0/idle_timer 64
 
     # Start helper script to migrate SF/HWC threads and switch DDR to tuned bw_hwmon.
-    # Also write polling_interval=10 directly here in case init.qcom.post_boot.sh
-    # raced with sys.boot_completed=1 and wrote 50.
-    write /sys/class/devfreq/soc:qcom,cpu-cpu-ddr-bw/polling_interval 10
+    # (init.pl2.perf.sh lowers bw_hwmon/sample_ms=10 before polling_interval=10.)
     start vendor.pl2-perf-tune
 
     # MGLRU & VM tuning for 2.7 GB RAM + lz4 ZRAM.

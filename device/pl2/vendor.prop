@@ -1,12 +1,20 @@
 # Device-specific properties merged into /vendor/build.prop during CI build.
 # Format: key=value (lines starting with # are ignored).
 
-# Tune SurfaceFlinger VSync durations for PL2's ~60 Hz panel (stock values were
-# 24/30 ms and hwc.min.duration=21 ms, exceeding a single 16.67-17.54 ms frame).
+# Tune SurfaceFlinger for PL2's 60 Hz video-mode panel:
+# - max_frame_buffer_acquired_buffers=3 enables triple buffering at runtime
+#   (NUM_FRAMEBUFFER_SURFACE_BUFFERS=3), eliminating RenderThread dequeueBuffer stalls
+#   and slashing open/close Buffer Stuffing and FrameTimeline drops.
+# - hwc.min.duration=2 ms matches measured HwcPresentDisplay p90 (~1.35 ms) instead of 17 ms.
+# - luma_sampling=0 disables broken RegionSamplingThread (ION_IOC_CLEAN_INV_CACHES fails
+#   100% of the time on 4.19 while stealing renderScreenImpl + RenderEngine between frames).
+# - Keep use_phase_offsets_as_durations=0 (WorkDuration < 16.67 ms causes HWC/GPU misses).
 debug.sf.late.sf.duration=15666666
 debug.sf.late.app.duration=16666666
 debug.sf.early.sf.duration=15666666
 debug.sf.early.app.duration=16666666
 debug.sf.earlyGl.sf.duration=15666666
 debug.sf.earlyGl.app.duration=16666666
-debug.sf.hwc.min.duration=17000000
+debug.sf.hwc.min.duration=2000000
+debug.sf.luma_sampling=0
+ro.surface_flinger.max_frame_buffer_acquired_buffers=3
