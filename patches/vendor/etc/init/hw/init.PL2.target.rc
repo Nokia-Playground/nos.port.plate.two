@@ -1,0 +1,103 @@
+# Copyright (c) 2013-2018, The Linux Foundation. All rights reserved.
+#
+# PL2 target init overrides for NothingOS 2.0.x port
+
+on boot
+    # Fingerprint
+    chown system system /dev/elan_fp
+    chmod 0644 /dev/elan_fp
+
+on post-fs-data
+    # NFC storage
+    mkdir /data/vendor/nfc 0770 nfc nfc
+    mkdir /data/vendor/nfc/param 0770 nfc nfc
+
+service nfc_hal_service /vendor/bin/hw/android.hardware.nfc@1.2-service.samsung
+    override
+    class hal
+    user nfc
+    disabled
+    group nfc
+
+service vendor.nfc_hal_service /vendor/bin/hw/android.hardware.nfc@1.2-service
+    override
+    interface android.hardware.nfc@1.2::INfc default
+    interface android.hardware.nfc@1.1::INfc default
+    interface android.hardware.nfc@1.0::INfc default
+    class hal
+    user nfc
+    group nfc
+    disabled
+
+on property:ro.boot.nfc=sec
+    chown nfc nfc /dev/sec-nfc
+    chmod 0770 /dev/sec-nfc
+    setprop ro.hardware.nfc_nci sec
+    enable nfc_hal_service
+
+on property:ro.boot.nfc=nxp
+    chmod 0660 /dev/nq-nci
+    chown nfc nfc /dev/nq-nci
+    setprop ro.nfc.port "I2C"
+    setprop ro.hardware.nfc_nci nqx.default
+    enable vendor.nfc_hal_service
+
+on property:sys.boot_completed=1
+    exec u:r:vendor_init:s0 -- /vendor/bin/toybox_vendor find /data/system/users -type d \
+         -exec /vendor/bin/toybox_vendor setfattr -x security.sehash {} \;
+    restorecon_recursive /data/system/users/
+
+# Run AFTER vendor.qcom-post-boot completes (sets vendor.post_boot.parsed=1)
+# so init.qcom.post_boot.sh does not overwrite our interactive/scheduler tuning.
+on property:vendor.post_boot.parsed=1
+    # SDM630 (soc_id=318): 0-3 = big (2.2 GHz), 4-7 = little (1.84 GHz)
+    # Isolate background/system-background onto 2 efficiency cores (4-5)
+    # so big cluster (0-3) and cores 6-7 stay clear for UI rendering.
+    write /dev/cpuset/background/cpus 4-5
+    write /dev/cpuset/system-background/cpus 4-5
+    write /dev/cpuset/foreground/cpus 0-7
+    write /dev/cpuset/top-app/cpus 0-7
+
+    # Restore input boost and interactive responsiveness
+    # (replaces missing QTI Perf HAL 2.2 on PL2's vendor with zero Binder overhead).
+    write /sys/module/cpu_boost/parameters/input_boost_freq "0:2016000 4:1536000"
+    write /sys/module/cpu_boost/parameters/input_boost_ms 100
+    write /sys/module/cpu_boost/parameters/sched_boost_on_input 1
+    write /sys/devices/system/cpu/cpu0/cpufreq/interactive/io_is_busy 1
+    write /sys/devices/system/cpu/cpu0/cpufreq/interactive/go_hispeed_load 70
+    write /sys/devices/system/cpu/cpu0/cpufreq/interactive/hispeed_freq 1881600
+    write /sys/devices/system/cpu/cpu0/cpufreq/interactive/target_loads "70 1344000:65 1881600:75"
+    write /sys/devices/system/cpu/cpu0/cpufreq/interactive/above_hispeed_delay "10000 1881600:20000"
+    write /sys/devices/system/cpu/cpu0/cpufreq/interactive/timer_rate 10000
+    write /sys/devices/system/cpu/cpu0/cpufreq/interactive/min_sample_time 60000
+    write /sys/devices/system/cpu/cpu4/cpufreq/interactive/io_is_busy 1
+    write /sys/devices/system/cpu/cpu4/cpufreq/interactive/go_hispeed_load 75
+    write /sys/devices/system/cpu/cpu4/cpufreq/interactive/hispeed_freq 1382400
+    write /sys/devices/system/cpu/cpu4/cpufreq/interactive/timer_rate 10000
+
+    # Faster DDR bandwidth ramp for RenderThread/GPU/SystemUI bursts
+    write /sys/class/devfreq/soc:qcom,cpubw/polling_interval 20
+    write /sys/class/devfreq/soc:qcom,cpubw/bw_hwmon/io_percent 50
+    write /sys/class/devfreq/soc:qcom,cpubw/bw_hwmon/up_thres 5
+    write /sys/class/devfreq/soc:qcom,cpubw/bw_hwmon/guard_band_mbps 200
+    write /sys/class/devfreq/soc:qcom,cpubw/bw_hwmon/hyst_length 10
+    write /sys/class/devfreq/soc:qcom,memlat-cpu0/mem_latency/ratio_ceil 250
+
+    # Scheduler hysteresis (write downmigrate FIRST so kernel allows upmigrate < 85)
+    # and top-app/foreground schedtune responsiveness.
+    write /proc/sys/kernel/sched_downmigrate 60
+    write /proc/sys/kernel/sched_upmigrate 75
+    write /dev/stune/top-app/schedtune.boost 20
+    write /dev/stune/top-app/schedtune.prefer_idle 1
+    write /dev/stune/foreground/schedtune.prefer_idle 1
+
+    # Adreno 508: wake at 370 MHz (pwrlevel 4) and scale down to 160 MHz at idle.
+    # Requires kernel commit fecd3ba2+ (msm-adreno-tz 60Hz UI burst fast-ramp),
+    # shipped in prebuilt/boot.img.
+    write /sys/class/kgsl/kgsl-3d0/default_pwrlevel 4
+
+on property:ro.boot.simslot=1
+    setprop persist.radio.multisim.config ss
+
+on property:ro.boot.simslot=2
+    setprop persist.radio.multisim.config dsds
