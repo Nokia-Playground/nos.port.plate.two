@@ -1,0 +1,5 @@
+# Kernel 4.19 exposes eMMC RPMB as chardev /dev/mmcblk0rpmb instead of /dev/block/mmcblk0rpmb.
+# QCOM 4.4 vendor librpmb.so opens /dev/block/mmcblk0rpmb during post-fs (vendor.qseecomd).
+# Harmless on 4.4 where /dev/block/mmcblk0rpmb already exists as a block device.
+on fs
+    symlink /dev/mmcblk0rpmb /dev/block/mmcblk0rpmb

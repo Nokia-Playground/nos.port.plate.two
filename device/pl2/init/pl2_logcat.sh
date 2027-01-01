@@ -1,6 +1,6 @@
 #!/system/bin/sh
 # Bounded logcat + props snapshot to logdump (/mnt/pl2_log).
-# Exits cleanly if logdump cannot be mounted so init never restart-loops it.
+# Starts in post-fs and periodically snapshots getprop while streaming logcat.
 
 LOGDIR=/mnt/pl2_log
 LOG="$LOGDIR/logcat_boot.log"
@@ -22,7 +22,7 @@ while ! grep -q " $LOGDIR " /proc/mounts 2>/dev/null; do
 done
 
 {
-    echo "=== PL2 BOOT PROPS (post-fs-data) ==="
+    echo "=== PL2 BOOT PROPS (post-fs) ==="
     echo "uname: $(uname -a 2>/dev/null)"
     echo "date: $(date 2>/dev/null)"
     /system/bin/getprop 2>/dev/null
@@ -34,7 +34,17 @@ if [ -f "$LOG" ]; then
 fi
 rm -f "${LOG}.1" 2>/dev/null
 
-# Wait briefly for logd socket; still record status if logd never starts.
+(
+    sleep 20
+    {
+        echo "=== PL2 BOOT PROPS (+20s) ==="
+        echo "date: $(date 2>/dev/null)"
+        /system/bin/getprop 2>/dev/null
+    } > "$LOGDIR/props_late.tmp"
+    mv "$LOGDIR/props_late.tmp" "$LOGDIR/props_late.log" 2>/dev/null
+    sync
+) &
+
 w=0
 while [ ! -S /dev/socket/logd ] && [ "$w" -lt 20 ]; do
     w=$((w + 1))

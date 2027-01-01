@@ -3,8 +3,10 @@
 # Existing keys in system/build.prop will be updated in place; new keys are appended.
 
 # --- Debug-only early ADB (remove for public/release builds) ---
-persist.sys.usb.config=mtp,adb
+persist.sys.usb.config=adb
 ro.adb.secure=0
+ro.secure=0
+ro.debuggable=1
 
 # Match prebuilt/boot.img header os_patch_level (2024-01) so QTEE keymaster-3-0 configure() succeeds
 ro.build.version.security_patch=2024-01-05
