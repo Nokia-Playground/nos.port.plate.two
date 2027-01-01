@@ -1,0 +1,26 @@
+# Temporary bring-up logger: saves bounded kmsg, logcat, props, and pstore to logdump (mmcblk0p79).
+# Uses oneshot + mount guards so it cannot restart-loop or fill logdump.
+
+on post-fs
+    mkdir /mnt/pl2_log 0755 root root
+    mount ext4 /dev/block/mmcblk0p79 /mnt/pl2_log rw noatime nodiratime
+    start pl2_kmsg
+
+on post-fs-data
+    start pl2_logcat
+
+service pl2_kmsg /system/bin/sh /system/bin/pl2_kmsg.sh
+    class core
+    user root
+    group root log
+    seclabel u:r:init:s0
+    oneshot
+    disabled
+
+service pl2_logcat /system/bin/sh /system/bin/pl2_logcat.sh
+    class core
+    user root
+    group root log
+    seclabel u:r:init:s0
+    oneshot
+    disabled
