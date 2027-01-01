@@ -1,0 +1,39 @@
+# Paths to delete from the mounted system image (relative to image root).
+# Example:
+# system/priv-app/SomeBloatApp
+# system/app/UnusedApp
+
+# PL2 uses Samsung NFC (ro.boot.nfc=sec), while NothingOS NfcNci.apk is persistent
+# and crash-loops on missing com.android.nfc.NfcService$NxpNfcAdapterService.
+system/app/NfcNci
+
+# Definitive Setup Wizard bypass (ro.setupwizard.mode in /system/build.prop is overridden
+# by /system/product/etc/build.prop=OPTIONAL, and GmsCore Chimera currently rejects its modules).
+system/system_ext/priv-app/SetupWizard
+system/system_ext/priv-app/NothingSetupWizardOverlay
+
+# Drop stale prebuilt oat files for patched qti-telephony-common.jar (fixes com.android.phone crash loop)
+system/system_ext/framework/oat/arm/qti-telephony-common.odex
+system/system_ext/framework/oat/arm/qti-telephony-common.vdex
+system/system_ext/framework/oat/arm64/qti-telephony-common.odex
+system/system_ext/framework/oat/arm64/qti-telephony-common.vdex
+
+# Disable NothingOS logkit triggers and dead vendor.perfservice init
+# (vendor.perfservice is started via device/pl2/init/99-pl2-perfservice.rc with seclabel)
+system/system_ext/etc/init/nt_logkit.rc
+system/system_ext/etc/init/perfservice.rc
+
+# Disable dead system_ext init services that fail on PL2 (missing binaries or no SELinux domain transition)
+system/system_ext/etc/init/nt_core.rc
+system/system_ext/etc/init/dpmd.rc
+system/system_ext/etc/init/vendor.qti.hardware.qccsyshal@1.2-service.rc
+
+# Drop stale prebuilt oat files for patched services.jar (disables missing QTI servicetracker HAL spam)
+system/framework/oat/arm64/services.art
+system/framework/oat/arm64/services.odex
+system/framework/oat/arm64/services.vdex
+
+# Replace NothingOS GmsCore (23.10.15 Chimera ANR loop: "No usable modules")
+# with PixelExperience PL2 A13 standalone PrebuiltGmsCoreSc.apk downloaded in CI.
+system/product/priv-app/GmsCore
+
