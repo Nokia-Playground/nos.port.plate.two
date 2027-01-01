@@ -5,7 +5,7 @@ CI-driven ROM porting repository for **Nokia 6.1 (`PL2` / `PL2_sprout`, SDM630/S
 ## Base Components
 - **`boot.img` & `vendor.img` & `system.zip`**: Hosted on the [`base` release](https://github.com/Nokia-Playground/nos.port.plate.two/releases/tag/base) (`base-assets.sha256` verified in CI)
 - **`PrebuiltGmsCoreSc.apk`**: Hosted on the [`gmscore-base` release](https://github.com/Nokia-Playground/nos.port.plate.two/releases/tag/gmscore-base)
-- **Prebuilt Kernel `boot.img`**: Downloaded in CI from `BOOT_IMG_URL` in [`.github/workflows/build.yml`](.github/workflows/build.yml) (`arrow-419-pl2-run24/arrow_boot_24.img`, `os_patch_level=2024-01`)
+- **Prebuilt Kernel `boot.img`**: Downloaded in CI from `BOOT_IMG_URL` in [`.github/workflows/build.yml`](.github/workflows/build.yml) (`arrow-419-pl2-run26/arrow_boot_26.img`, `os_patch_level=2024-01`)
 
 ## Repository Layout
 - `device/pl2/config.json` — Partition budgets (`system`: 3.00 GiB, `vendor`: 1.00 GiB, `boot`: 40 MiB)
