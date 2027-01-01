@@ -60,32 +60,27 @@ on property:vendor.post_boot.parsed=1
 
     # Input boost (on kernel 4.19, cpu_boost lives under /sys/devices/system/cpu/cpu_boost,
     # not /sys/module/cpu_boost/parameters).
-    write /sys/devices/system/cpu/cpu_boost/input_boost_freq "0:1881600 4:1382400"
-    write /sys/devices/system/cpu/cpu_boost/input_boost_ms 60
+    write /sys/devices/system/cpu/cpu_boost/input_boost_freq "0:2016000 4:1536000"
+    write /sys/devices/system/cpu/cpu_boost/input_boost_ms 120
     write /sys/devices/system/cpu/cpu_boost/sched_boost_on_input 1
 
     # schedutil tuning for smooth 60 Hz UI without jitter (big: 0-3, little: 4-7)
-    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/up_rate_limit_us 1000
-    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/down_rate_limit_us 15000
-    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/hispeed_load 80
-    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/hispeed_freq 1670400
-    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/rtg_boost_freq 1344000
-    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/up_rate_limit_us 1000
-    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/down_rate_limit_us 15000
-    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/hispeed_load 85
-    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/hispeed_freq 1382400
-    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/rtg_boost_freq 1094400
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/up_rate_limit_us 500
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/down_rate_limit_us 20000
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/hispeed_load 70
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/hispeed_freq 1881600
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/rtg_boost_freq 1670400
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/up_rate_limit_us 500
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/down_rate_limit_us 20000
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/hispeed_load 75
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/hispeed_freq 1536000
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/rtg_boost_freq 1382400
 
     # DDR bandwidth & memory latency scaling (4.19 devfreq node names).
-    # Switch soc:qcom,cpu-cpu-ddr-bw from default 'performance' (stuck at 5161)
-    # to 'bw_hwmon' so it scales dynamically while ramping fast on UI bursts.
-    write /sys/class/devfreq/soc:qcom,cpu-cpu-ddr-bw/governor bw_hwmon
-    write /sys/class/devfreq/soc:qcom,cpu-cpu-ddr-bw/bw_hwmon/sample_ms 20
-    write /sys/class/devfreq/soc:qcom,cpu-cpu-ddr-bw/polling_interval 20
-    write /sys/class/devfreq/soc:qcom,cpu-cpu-ddr-bw/bw_hwmon/io_percent 50
-    write /sys/class/devfreq/soc:qcom,cpu-cpu-ddr-bw/bw_hwmon/up_thres 5
-    write /sys/class/devfreq/soc:qcom,cpu-cpu-ddr-bw/bw_hwmon/guard_band_mbps 200
-    write /sys/class/devfreq/soc:qcom,cpu-cpu-ddr-bw/bw_hwmon/hyst_length 10
+    # Keep soc:qcom,cpu-cpu-ddr-bw on 'performance' (5161 MB/s): live gfxinfo
+    # benchmarks showed bw_hwmon drops unified memory BW mid-animation and
+    # increases SystemUI jank from 12% to 22% (slow issue draw: 1 -> 24).
+    write /sys/class/devfreq/soc:qcom,cpu-cpu-ddr-bw/governor performance
     write /sys/class/devfreq/soc:qcom,cpu0-cpu-ddr-lat/mem_latency/ratio_ceil 250
     write /sys/class/devfreq/soc:qcom,cpu4-cpu-ddr-lat/mem_latency/ratio_ceil 250
 
@@ -93,14 +88,17 @@ on property:vendor.post_boot.parsed=1
     # and top-app/foreground schedtune responsiveness.
     write /proc/sys/kernel/sched_downmigrate 60
     write /proc/sys/kernel/sched_upmigrate 75
-    write /dev/stune/top-app/schedtune.boost 20
+    write /dev/stune/top-app/schedtune.boost 30
     write /dev/stune/top-app/schedtune.prefer_idle 1
+    write /dev/stune/foreground/schedtune.boost 10
     write /dev/stune/foreground/schedtune.prefer_idle 1
 
-    # Adreno 508: wake at 370 MHz (pwrlevel 4) and scale down to 160 MHz at idle.
-    # Requires kernel commit fecd3ba2+ (msm-adreno-tz 60Hz UI burst fast-ramp),
-    # shipped in prebuilt/boot.img.
-    write /sys/class/kgsl/kgsl-3d0/default_pwrlevel 4
+    # Adreno 508: Arrow-419's msm-adreno-tz lacks the 60Hz UI burst fast-ramp
+    # commit (CEILING=50ms > 16.67ms frame), so keep active floor/wake at 588 MHz
+    # (pwrlevel 2). Live benchmarks cut Launcher jank 3.43% -> 0.00% (12/13/13 ms)
+    # and SystemUI slow issue draw 24 -> 1. GPU still clock-gates when idle.
+    write /sys/class/kgsl/kgsl-3d0/default_pwrlevel 2
+    write /sys/class/kgsl/kgsl-3d0/min_pwrlevel 2
 
     # MGLRU & VM tuning for 2.7 GB RAM + lz4 ZRAM.
     # Note: on SDM630 (ARMv8.0-A) kernel 4.19 caps lru_gen/enabled at 0x0001
