@@ -113,6 +113,10 @@ def selinux_context_for(rel_posix: str) -> str | None:
         return "u:object_r:vendor_overlay_file:s0"
     if rel_posix.startswith("etc/init/") and rel_posix.endswith(".rc"):
         return "u:object_r:vendor_configs_file:s0"
+    if rel_posix.startswith("etc/perf/") and rel_posix.endswith(".xml"):
+        return "u:object_r:vendor_configs_file:s0"
+    if rel_posix.startswith("bin/") and rel_posix.endswith(".sh"):
+        return "u:object_r:qti_init_shell_exec:s0"
     if rel_posix.startswith("system/product/priv-app/") or rel_posix.startswith("system/priv-app/"):
         return "u:object_r:system_file:s0"
     return None

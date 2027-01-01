@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+/* Copyright (c) 2017 Qualcomm Technologies, Inc.
+ * All Rights Reserved.
+ * Confidential and Proprietary - Qualcomm Technologies, Inc.
+ *
+ * PL2 (SDM630) tuned boosts v3 for Linux 4.19 + schedutil + dynamic DDR/GPU.
+ * Boosts Adreno 508 dynamically to 588 MHz on launch/scroll/fling/rotation to
+ * bypass msm-adreno-tz's 50 ms CEILING without pinning GPU at idle.
+ * Extends fling (700 ms) and launch (1200 ms) holds so GPU/DDR don't drop
+ * mid-animation during shade collapse, Quickstep close, and Recents transitions.
+ */
+-->
+
+<BoostConfigs>
+    <PerfBoost>
+
+    <!-- App launch boost (Type 1): 1200 ms CPU/DDR/GPU burst with conservative sched_boost -->
+        <Config
+            Id="0x00001081" Type="1" Enable="true" Timeout="1200" Target="sdm630"
+            Resources="0x40C00000, 0x2, 0x40800000, 2016,
+                       0x40800100, 1536, 0x41800000, 0x31, 0x4280C000, 588" />
+
+    <!-- App launch boost Type 2 (disable packing for 900 ms) -->
+        <Config
+            Id="0x00001081" Type="2" Enable="true" Timeout="900" Target="sdm630"
+            Resources="0x40400000, 0x1" />
+
+    <!-- Disable legacy Type 3 (referenced removed sched_freq_aggregate_threshold) -->
+        <Config
+            Id="0x00001081" Type="3" Enable="false" Timeout="0" Target="sdm630"
+            Resources="" />
+
+    <!-- Vertical Scroll boost (Type 1): dynamic DDR + CPU + 588 MHz GPU burst (releases when idle) -->
+        <Config
+            Id="0x00001080" Type="1" Enable="true" Target="sdm630"
+            Resources="0x41800000, 0x27, 0x40800000, 1881, 0x40800100, 1382,
+                       0x4280C000, 588" />
+
+    <!-- Horizontal Scroll boost (Type 2) -->
+        <Config
+            Id="0x00001080" Type="2" Enable="true" Target="sdm630"
+            Resources="0x41800000, 0x27, 0x40800000, 1881, 0x40800100, 1382,
+                       0x4280C000, 588" />
+
+    <!-- Pre-Fling boost (Type 4): 700 ms so GPU/DDR don't drop mid-fling or mid-shade collapse -->
+        <Config
+            Id="0x00001080" Type="4" Enable="true" Timeout="700" Target="sdm630"
+            Resources="0x41800000, 0x31, 0x40800000, 2016, 0x40800100, 1382,
+                       0x40C00000, 0x2, 0x4280C000, 588" />
+
+    <!-- MTP boost -->
+        <Config
+            Id="0x00001086" Enable="true" Target="sdm630"
+            Resources="0x40C00000, 0x1, 0x40804000, 0xFFF, 0x40804100, 0xFFF, 0x40800000, 1800,
+                       0x40800100, 1400, 0x42C10000, 0x1" />
+
+    <!-- PackageInstall boost -->
+        <Config
+            Id="0x00001088" Enable="true" Target="sdm630"
+            Resources="0x40C00000, 0x1, 0x40804000, 0xFFF, 0x40804100, 0xFFF, 0x40800000, 0xFFF,
+                       0x40800100, 0xFFF" />
+
+    <!-- Rotation latency boost -->
+        <Config
+            Id="0x00001089" Enable="true" Timeout="800" Target="sdm630"
+            Resources="0x40C00000, 0x2, 0x40804000, 0xFFF, 0x40804100, 0xFFF, 0x40800000, 1881,
+                       0x40800100, 1536, 0x41800000, 0x31, 0x4280C000, 588" />
+
+    <!-- Rotation animation boost (fix 596 -> valid Adreno 508 588 MHz) -->
+        <Config
+            Id="0x00001090" Enable="true" Timeout="600" Target="sdm630"
+            Resources="0x40800100, 1382, 0x4280C000, 588" />
+
+    <!-- Display on Resource -->
+        <Config
+            Id="0x00001041" Enable="true" Timeout="0" Target="sdm630"
+            Resources="0x40000000, 1" />
+
+    <!-- Display off Resource -->
+        <Config
+            Id="0x00001040" Enable="true" Timeout="0" Target="sdm630"
+            Resources="0x40000000, 0x0" />
+
+    </PerfBoost>
+</BoostConfigs>

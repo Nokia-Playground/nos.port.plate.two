@@ -2,10 +2,24 @@
 #
 # PL2 target init overrides for NothingOS 2.0.x port
 
+on post-fs
+    # Create display cpuset before class hal/core animation services start
+    mkdir /dev/cpuset/display 0755 system system
+    write /dev/cpuset/display/cpus 0-3
+    write /dev/cpuset/display/mems 0
+
 on boot
     # Fingerprint
     chown system system /dev/elan_fp
     chmod 0644 /dev/elan_fp
+
+    # Set Adreno 508 dynamic bounds BEFORE perf-hal-2-0 starts in class hal
+    # so perf-hal caches min_pwrlevel=6 (160 MHz) as its idle release target
+    # instead of pinning at 588 MHz.
+    write /sys/class/kgsl/kgsl-3d0/default_pwrlevel 3
+    write /sys/class/kgsl/kgsl-3d0/min_pwrlevel 6
+    write /sys/class/kgsl/kgsl-3d0/idle_timer 64
+    write /sys/class/devfreq/soc:qcom,cpu-cpu-ddr-bw/polling_interval 10
 
 on post-fs-data
     # NFC storage
@@ -29,6 +43,13 @@ service vendor.nfc_hal_service /vendor/bin/hw/android.hardware.nfc@1.2-service
     group nfc
     disabled
 
+service vendor.pl2-perf-tune /vendor/bin/init.pl2.perf.sh
+    class late_start
+    user root
+    group root system graphics
+    disabled
+    oneshot
+
 on property:ro.boot.nfc=sec
     chown nfc nfc /dev/sec-nfc
     chmod 0770 /dev/sec-nfc
@@ -46,59 +67,67 @@ on property:sys.boot_completed=1
     exec u:r:vendor_init:s0 -- /vendor/bin/toybox_vendor find /data/system/users -type d \
          -exec /vendor/bin/toybox_vendor setfattr -x security.sehash {} \;
     restorecon_recursive /data/system/users/
+    start vendor.pl2-perf-tune
 
 # Run AFTER vendor.qcom-post-boot completes (sets vendor.post_boot.parsed=1)
 # so init.qcom.post_boot.sh does not overwrite our schedutil/scheduler/VM tuning.
 on property:vendor.post_boot.parsed=1
     # SDM630 (soc_id=318): 0-3 = big (2.2 GHz), 4-7 = little (1.84 GHz)
-    # Isolate background/system-background onto 2 efficiency cores (4-5)
-    # so big cluster (0-3) and cores 6-7 stay clear for UI rendering.
+    # Place display stack (SF/HWC) on big cluster (0-3) and isolate background
+    # tasks onto 4-5 so UI/RenderEngine threads stay clear on 0-3 and 6-7.
+    mkdir /dev/cpuset/display 0755 system system
+    write /dev/cpuset/display/cpus 0-3
+    write /dev/cpuset/display/mems 0
     write /dev/cpuset/background/cpus 4-5
     write /dev/cpuset/system-background/cpus 4-5
     write /dev/cpuset/foreground/cpus 0-7
     write /dev/cpuset/top-app/cpus 0-7
 
     # Input boost (on kernel 4.19, cpu_boost lives under /sys/devices/system/cpu/cpu_boost,
-    # not /sys/module/cpu_boost/parameters).
+    # not /sys/module/cpu_boost/parameters). MIN_INPUT_INTERVAL is 150 ms, so use 160 ms
+    # to eliminate the 30 ms dead gap during continuous gestures. Disable sched_boost_on_input
+    # so it stops colliding with perf-hal-2-0 perflocks.
     write /sys/devices/system/cpu/cpu_boost/input_boost_freq "0:2016000 4:1536000"
-    write /sys/devices/system/cpu/cpu_boost/input_boost_ms 120
-    write /sys/devices/system/cpu/cpu_boost/sched_boost_on_input 1
+    write /sys/devices/system/cpu/cpu_boost/input_boost_ms 160
+    write /sys/devices/system/cpu/cpu_boost/sched_boost_on_input 0
 
-    # schedutil tuning for smooth 60 Hz UI without jitter (big: 0-3, little: 4-7)
+    # schedutil tuning for smooth 60 Hz UI with gradual ramp-down (big: 0-3, little: 4-7)
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/pl 1
     write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/up_rate_limit_us 500
-    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/down_rate_limit_us 20000
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/down_rate_limit_us 30000
     write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/hispeed_load 70
     write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/hispeed_freq 1881600
     write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/rtg_boost_freq 1670400
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/pl 1
     write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/up_rate_limit_us 500
-    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/down_rate_limit_us 20000
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/down_rate_limit_us 30000
     write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/hispeed_load 75
     write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/hispeed_freq 1536000
     write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/rtg_boost_freq 1382400
 
-    # DDR bandwidth & memory latency scaling (4.19 devfreq node names).
-    # Keep soc:qcom,cpu-cpu-ddr-bw on 'performance' (5161 MB/s): live gfxinfo
-    # benchmarks showed bw_hwmon drops unified memory BW mid-animation and
-    # increases SystemUI jank from 12% to 22% (slow issue draw: 1 -> 24).
-    write /sys/class/devfreq/soc:qcom,cpu-cpu-ddr-bw/governor performance
-    write /sys/class/devfreq/soc:qcom,cpu0-cpu-ddr-lat/mem_latency/ratio_ceil 250
-    write /sys/class/devfreq/soc:qcom,cpu4-cpu-ddr-lat/mem_latency/ratio_ceil 250
-
     # Scheduler hysteresis (write downmigrate FIRST so kernel allows upmigrate < 85)
     # and top-app/foreground schedtune responsiveness.
-    write /proc/sys/kernel/sched_downmigrate 60
-    write /proc/sys/kernel/sched_upmigrate 75
-    write /dev/stune/top-app/schedtune.boost 30
+    write /proc/sys/kernel/sched_conservative_pl 0
+    write /proc/sys/kernel/sched_downmigrate 55
+    write /proc/sys/kernel/sched_upmigrate 70
+    write /dev/stune/top-app/schedtune.boost 25
     write /dev/stune/top-app/schedtune.prefer_idle 1
     write /dev/stune/foreground/schedtune.boost 10
     write /dev/stune/foreground/schedtune.prefer_idle 1
 
-    # Adreno 508: Arrow-419's msm-adreno-tz lacks the 60Hz UI burst fast-ramp
-    # commit (CEILING=50ms > 16.67ms frame), so keep active floor/wake at 588 MHz
-    # (pwrlevel 2). Live benchmarks cut Launcher jank 3.43% -> 0.00% (12/13/13 ms)
-    # and SystemUI slow issue draw 24 -> 1. GPU still clock-gates when idle.
-    write /sys/class/kgsl/kgsl-3d0/default_pwrlevel 2
-    write /sys/class/kgsl/kgsl-3d0/min_pwrlevel 2
+    # Re-apply Adreno 508 dynamic bounds after post_boot.sh:
+    # default_pwrlevel=3 (465 MHz wake) avoids 240 MHz wake-up RenderEngine stalls,
+    # min_pwrlevel=6 (160 MHz) allows idle scaling/clock-gating, and perfboostsconfig
+    # dynamically boosts GPU to 588 MHz during launch/scroll/fling/rotation.
+    write /sys/class/kgsl/kgsl-3d0/default_pwrlevel 3
+    write /sys/class/kgsl/kgsl-3d0/min_pwrlevel 6
+    write /sys/class/kgsl/kgsl-3d0/idle_timer 64
+
+    # Start helper script to migrate SF/HWC threads and switch DDR to tuned bw_hwmon.
+    # Also write polling_interval=10 directly here in case init.qcom.post_boot.sh
+    # raced with sys.boot_completed=1 and wrote 50.
+    write /sys/class/devfreq/soc:qcom,cpu-cpu-ddr-bw/polling_interval 10
+    start vendor.pl2-perf-tune
 
     # MGLRU & VM tuning for 2.7 GB RAM + lz4 ZRAM.
     # Note: on SDM630 (ARMv8.0-A) kernel 4.19 caps lru_gen/enabled at 0x0001
