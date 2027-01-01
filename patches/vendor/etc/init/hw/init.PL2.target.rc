@@ -48,7 +48,7 @@ on property:sys.boot_completed=1
     restorecon_recursive /data/system/users/
 
 # Run AFTER vendor.qcom-post-boot completes (sets vendor.post_boot.parsed=1)
-# so init.qcom.post_boot.sh does not overwrite our interactive/scheduler tuning.
+# so init.qcom.post_boot.sh does not overwrite our schedutil/scheduler/VM tuning.
 on property:vendor.post_boot.parsed=1
     # SDM630 (soc_id=318): 0-3 = big (2.2 GHz), 4-7 = little (1.84 GHz)
     # Isolate background/system-background onto 2 efficiency cores (4-5)
@@ -58,30 +58,36 @@ on property:vendor.post_boot.parsed=1
     write /dev/cpuset/foreground/cpus 0-7
     write /dev/cpuset/top-app/cpus 0-7
 
-    # Restore input boost and interactive responsiveness
-    # (replaces missing QTI Perf HAL 2.2 on PL2's vendor with zero Binder overhead).
-    write /sys/module/cpu_boost/parameters/input_boost_freq "0:2016000 4:1536000"
-    write /sys/module/cpu_boost/parameters/input_boost_ms 100
-    write /sys/module/cpu_boost/parameters/sched_boost_on_input 1
-    write /sys/devices/system/cpu/cpu0/cpufreq/interactive/io_is_busy 1
-    write /sys/devices/system/cpu/cpu0/cpufreq/interactive/go_hispeed_load 70
-    write /sys/devices/system/cpu/cpu0/cpufreq/interactive/hispeed_freq 1881600
-    write /sys/devices/system/cpu/cpu0/cpufreq/interactive/target_loads "70 1344000:65 1881600:75"
-    write /sys/devices/system/cpu/cpu0/cpufreq/interactive/above_hispeed_delay "10000 1881600:20000"
-    write /sys/devices/system/cpu/cpu0/cpufreq/interactive/timer_rate 10000
-    write /sys/devices/system/cpu/cpu0/cpufreq/interactive/min_sample_time 60000
-    write /sys/devices/system/cpu/cpu4/cpufreq/interactive/io_is_busy 1
-    write /sys/devices/system/cpu/cpu4/cpufreq/interactive/go_hispeed_load 75
-    write /sys/devices/system/cpu/cpu4/cpufreq/interactive/hispeed_freq 1382400
-    write /sys/devices/system/cpu/cpu4/cpufreq/interactive/timer_rate 10000
+    # Input boost (on kernel 4.19, cpu_boost lives under /sys/devices/system/cpu/cpu_boost,
+    # not /sys/module/cpu_boost/parameters).
+    write /sys/devices/system/cpu/cpu_boost/input_boost_freq "0:1881600 4:1382400"
+    write /sys/devices/system/cpu/cpu_boost/input_boost_ms 60
+    write /sys/devices/system/cpu/cpu_boost/sched_boost_on_input 1
 
-    # Faster DDR bandwidth ramp for RenderThread/GPU/SystemUI bursts
-    write /sys/class/devfreq/soc:qcom,cpubw/polling_interval 20
-    write /sys/class/devfreq/soc:qcom,cpubw/bw_hwmon/io_percent 50
-    write /sys/class/devfreq/soc:qcom,cpubw/bw_hwmon/up_thres 5
-    write /sys/class/devfreq/soc:qcom,cpubw/bw_hwmon/guard_band_mbps 200
-    write /sys/class/devfreq/soc:qcom,cpubw/bw_hwmon/hyst_length 10
-    write /sys/class/devfreq/soc:qcom,memlat-cpu0/mem_latency/ratio_ceil 250
+    # schedutil tuning for smooth 60 Hz UI without jitter (big: 0-3, little: 4-7)
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/up_rate_limit_us 1000
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/down_rate_limit_us 15000
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/hispeed_load 80
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/hispeed_freq 1670400
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/rtg_boost_freq 1344000
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/up_rate_limit_us 1000
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/down_rate_limit_us 15000
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/hispeed_load 85
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/hispeed_freq 1382400
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/rtg_boost_freq 1094400
+
+    # DDR bandwidth & memory latency scaling (4.19 devfreq node names).
+    # Switch soc:qcom,cpu-cpu-ddr-bw from default 'performance' (stuck at 5161)
+    # to 'bw_hwmon' so it scales dynamically while ramping fast on UI bursts.
+    write /sys/class/devfreq/soc:qcom,cpu-cpu-ddr-bw/governor bw_hwmon
+    write /sys/class/devfreq/soc:qcom,cpu-cpu-ddr-bw/bw_hwmon/sample_ms 20
+    write /sys/class/devfreq/soc:qcom,cpu-cpu-ddr-bw/polling_interval 20
+    write /sys/class/devfreq/soc:qcom,cpu-cpu-ddr-bw/bw_hwmon/io_percent 50
+    write /sys/class/devfreq/soc:qcom,cpu-cpu-ddr-bw/bw_hwmon/up_thres 5
+    write /sys/class/devfreq/soc:qcom,cpu-cpu-ddr-bw/bw_hwmon/guard_band_mbps 200
+    write /sys/class/devfreq/soc:qcom,cpu-cpu-ddr-bw/bw_hwmon/hyst_length 10
+    write /sys/class/devfreq/soc:qcom,cpu0-cpu-ddr-lat/mem_latency/ratio_ceil 250
+    write /sys/class/devfreq/soc:qcom,cpu4-cpu-ddr-lat/mem_latency/ratio_ceil 250
 
     # Scheduler hysteresis (write downmigrate FIRST so kernel allows upmigrate < 85)
     # and top-app/foreground schedtune responsiveness.
@@ -95,6 +101,21 @@ on property:vendor.post_boot.parsed=1
     # Requires kernel commit fecd3ba2+ (msm-adreno-tz 60Hz UI burst fast-ramp),
     # shipped in prebuilt/boot.img.
     write /sys/class/kgsl/kgsl-3d0/default_pwrlevel 4
+
+    # MGLRU & VM tuning for 2.7 GB RAM + lz4 ZRAM.
+    # Note: on SDM630 (ARMv8.0-A) kernel 4.19 caps lru_gen/enabled at 0x0001
+    # (mm_walk requires arch_has_hw_pte_young).
+    write /sys/kernel/mm/lru_gen/min_ttl_ms 1500
+    setprop sys.sysctl.swappiness 100
+    write /proc/sys/vm/watermark_scale_factor 50
+    write /proc/sys/vm/dirty_background_ratio 5
+    write /proc/sys/vm/dirty_ratio 15
+    write /proc/sys/vm/dirty_expire_centisecs 1000
+    write /proc/sys/vm/dirty_writeback_centisecs 500
+    write /proc/sys/vm/page-cluster 0
+
+    # eMMC I/O scheduler: mq-deadline has lower CPU overhead than bfq on A53 cores
+    write /sys/block/mmcblk0/queue/scheduler mq-deadline
 
 on property:ro.boot.simslot=1
     setprop persist.radio.multisim.config ss

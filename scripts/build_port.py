@@ -101,6 +101,23 @@ def apply_deletions(mount_root: Path, delete_list: list[str]) -> None:
             print(f"  [skip del] {rel} (not found)")
 
 
+def set_selinux_context(dst: Path, context: str) -> None:
+    """Set security.selinux xattr on dst when setfattr is available (Linux CI)."""
+    if shutil.which("setfattr"):
+        subprocess.run(["setfattr", "-n", "security.selinux", "-v", context, str(dst)], check=True)
+
+
+def selinux_context_for(rel_posix: str) -> str | None:
+    """Return the appropriate SELinux file context for known overlay paths."""
+    if rel_posix.startswith("overlay/") and rel_posix.endswith(".apk"):
+        return "u:object_r:vendor_overlay_file:s0"
+    if rel_posix.startswith("etc/init/") and rel_posix.endswith(".rc"):
+        return "u:object_r:vendor_configs_file:s0"
+    if rel_posix.startswith("system/product/priv-app/") or rel_posix.startswith("system/priv-app/"):
+        return "u:object_r:system_file:s0"
+    return None
+
+
 def apply_overlays(mount_root: Path, overlay_dir: Path) -> None:
     """Copy overlay files into mount_root with Android-safe permissions."""
     for src in list_overlay_files(overlay_dir):
@@ -111,7 +128,12 @@ def apply_overlays(mount_root: Path, overlay_dir: Path) -> None:
         rel_posix = rel.as_posix()
         mode = 0o755 if ("/bin/" in rel_posix or "/xbin/" in rel_posix or rel_posix.endswith(".sh")) else 0o644
         os.chmod(dst, mode)
-        print(f"  [overlay]  {rel_posix} (mode {oct(mode)})")
+        ctx = selinux_context_for(rel_posix)
+        if ctx:
+            set_selinux_context(dst, ctx)
+            print(f"  [overlay]  {rel_posix} (mode {oct(mode)}, ctx {ctx})")
+        else:
+            print(f"  [overlay]  {rel_posix} (mode {oct(mode)})")
 
     mp_v1 = mount_root / "etc" / "media_profiles_V1_0.xml"
     mp_vendor = mount_root / "etc" / "media_profiles_vendor.xml"
@@ -192,6 +214,13 @@ def patch_ext4_image(
         apply_overlays(mount_dir, overlay_dir)
         if device_extras_dir:
             apply_device_extras(mount_dir, device_extras_dir)
+            product_prop = device_extras_dir / "product.prop"
+            if product_prop.is_file():
+                product_updates = parse_props(product_prop)
+                if product_updates:
+                    target_prod_prop = safe_resolve_target(mount_dir, "system/product/etc/build.prop")
+                    merge_build_prop(target_prod_prop, product_updates)
+                    print(f"  [props]    merged {len(product_updates)} entries into system/product/etc/build.prop")
         if props:
             target_prop = safe_resolve_target(mount_dir, prop_rel_target)
             merge_build_prop(target_prop, props)

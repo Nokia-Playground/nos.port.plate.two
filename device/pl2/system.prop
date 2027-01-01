@@ -25,3 +25,14 @@ ro.nothing.version.id=2.0.2 By Abhi
 
 # Use identity color transform matrix (PL2 SDM reports 0 hardware color modes)
 persist.sys.sf.color_saturation=1.0
+
+# Switch LMKD from legacy minfree to PSI (loaded before product/etc/build.prop so ro.* wins)
+ro.lmk.use_psi=true
+ro.lmk.use_minfree_levels=false
+ro.lmk.swap_free_low_percentage=10
+ro.lmk.thrashing_limit=30
+ro.lmk.thrashing_limit_decay=50
+ro.lmk.psi_partial_stall_ms=70
+ro.lmk.psi_complete_stall_ms=700
+ro.lmk.kill_timeout_ms=100
+ro.lmk.kill_heaviest_task=true
