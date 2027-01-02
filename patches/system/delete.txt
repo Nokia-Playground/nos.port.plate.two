@@ -63,14 +63,17 @@ system/product/app/CalendarGoogle
 
 # Safe-to-remove PL2 debloat (live reboot-verified via pm disable-user on PL2GAR4862201430;
 # note: persistent=true apps still spawn under pm disable-user and only stop once deleted here).
-# Held back intentionally: NothingExperience (system_server calls NothingExperience.logEventInner
-# and spams NPE stack traces every ~4s when disabled/missing — remove only after stubbing it).
+# Held back intentionally:
+# - NothingExperience (system_server calls NothingExperience.logEventInner and spams
+#   NPE stack traces every ~4s when disabled/missing — remove only after stubbing it).
+# - NothingProxy (hosts com.nothing.proxy.onlineconfig.provider and kafka.provider;
+#   system_server LocationManagerService -> NtLocationOnlineConfig -> ConfigObserver.register
+#   throws fatal SecurityException and bootloops if NothingProxy is missing).
 
 # Glyph & unused NothingOS components (PL2 has no Glyph hardware)
 system/system_ext/app/NtThirdParty
 system/priv-app/NothingExperimental
 system/etc/sysconfig/com.nothing.experimental.xml
-system/system_ext/app/NothingProxy
 system/app/NothingPAIStub
 system/app/NothingWallpapersBasicColorStub
 
