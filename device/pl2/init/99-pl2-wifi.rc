@@ -1,0 +1,14 @@
+# Trigger qcacld-3.0 built-in HDD load on kernel 4.19 (Arrow-419).
+# /dev/wlan defers hdd_driver_load() until "ON" (3 bytes) is written, while
+# PL2's 4.4 vendor init never writes it.
+
+on property:init.svc.vendor.cnss-daemon=running
+    start pl2_wlan_on
+
+service pl2_wlan_on /system/bin/sh /system/bin/pl2_wlan_on.sh
+    class main
+    user root
+    group wifi
+    seclabel u:r:init:s0
+    oneshot
+    disabled
