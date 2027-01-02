@@ -98,20 +98,75 @@ jobs:
         continue-on-error: true
         run: |
           ZIP_FILE=$(ls out/*.zip | head -n 1)
-          if [[ -n "$ZIP_FILE" ]]; then
-            SERVER=$(curl -sS https://api.gofile.io/servers | python3 -c "import sys,json; print(json.load(sys.stdin)['data']['servers'][0]['name'])")
-            if [[ -n "$SERVER" ]]; then
-              RESP=$(curl -sS -F "file=@${ZIP_FILE}" "https://${SERVER}.gofile.io/contents/uploadfile")
-              URL=$(echo "$RESP" | python3 -c "import sys,json; print(json.load(sys.stdin)['data']['downloadPage'])")
-              echo "gofile.io URL: ${URL}"
-              echo "url=${URL}" >> "$GITHUB_OUTPUT"
-            else
-              echo "Failed to retrieve gofile.io upload server"
-              exit 1
-            fi
-          else
+          if [[ -z "$ZIP_FILE" ]]; then
             echo "No zip file found in out/"
+            exit 0
           fi
+
+          python3 - "$ZIP_FILE" "$GITHUB_OUTPUT" <<'PY'
+          import json
+          import subprocess
+          import sys
+
+          zip_file, github_output = sys.argv[1], sys.argv[2]
+
+          def run_curl(args):
+              return subprocess.run(
+                  ["curl", "-sS", "--connect-timeout", "15", *args],
+                  capture_output=True,
+                  text=True,
+              )
+
+          def try_upload(url):
+              print(f"Trying Gofile upload: {url}", flush=True)
+              proc = run_curl(["--max-time", "600", "--retry", "1", "--retry-delay", "3", "-F", f"file=@{zip_file}", url])
+              if proc.returncode != 0:
+                  print(f"  curl failed (rc={proc.returncode}): {proc.stderr.strip()}", flush=True)
+                  return None
+              try:
+                  data = json.loads(proc.stdout)
+              except Exception as exc:
+                  print(f"  invalid JSON response: {exc} | body={proc.stdout[:300]!r}", flush=True)
+                  return None
+              if data.get("status") == "ok" and data.get("data", {}).get("downloadPage"):
+                  return data["data"]["downloadPage"]
+              print(f"  unexpected response: {proc.stdout[:300]!r}", flush=True)
+              return None
+
+          # 1. Direct Gofile auto-routing upload endpoint (avoids api.gofile.io timeout).
+          candidates = ["https://upload.gofile.io/uploadfile"]
+
+          # 2. Query api.gofile.io/servers (prefer NA since GitHub runners are usually US).
+          srv_proc = run_curl(["--max-time", "20", "--retry", "2", "--retry-delay", "3", "https://api.gofile.io/servers"])
+          if srv_proc.returncode == 0 and srv_proc.stdout.strip():
+              try:
+                  servers = json.loads(srv_proc.stdout).get("data", {}).get("servers", [])
+                  na = [s["name"] for s in servers if s.get("zone") == "na" and s.get("name")]
+                  other = [s["name"] for s in servers if s.get("zone") != "na" and s.get("name")]
+                  for name in (na + other)[:4]:
+                      candidates.append(f"https://{name}.gofile.io/contents/uploadfile")
+              except Exception as exc:
+                  print(f"Failed to parse api.gofile.io/servers: {exc}", flush=True)
+          else:
+              print(f"api.gofile.io/servers failed (rc={srv_proc.returncode}): {srv_proc.stderr.strip()}", flush=True)
+
+          # 3. Last-resort direct store endpoints in case api.gofile.io is blocked.
+          for fallback in ("store-na-phx-3", "store-na-phx-4", "store-eu-par-5", "store1"):
+              url = f"https://{fallback}.gofile.io/contents/uploadfile"
+              if url not in candidates:
+                  candidates.append(url)
+
+          for url in candidates:
+              dl = try_upload(url)
+              if dl:
+                  print(f"gofile.io URL: {dl}", flush=True)
+                  with open(github_output, "a", encoding="utf-8") as fh:
+                      fh.write(f"url={dl}\n")
+                  sys.exit(0)
+
+          print("All gofile.io upload endpoints failed.", flush=True)
+          sys.exit(1)
+          PY
 
       - name: Publish GitHub Release
         if: steps.meta.outputs.publish == 'true'
