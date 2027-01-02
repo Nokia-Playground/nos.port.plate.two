@@ -60,3 +60,52 @@ system/system_ext/priv-app/NothingAgreement
 system/product/app/SpeechServicesByGoogle
 system/product/usr/srec
 system/product/app/CalendarGoogle
+
+# Safe-to-remove PL2 debloat (live reboot-verified via pm disable-user on PL2GAR4862201430;
+# note: persistent=true apps still spawn under pm disable-user and only stop once deleted here).
+# Held back intentionally: NothingExperience (system_server calls NothingExperience.logEventInner
+# and spams NPE stack traces every ~4s when disabled/missing — remove only after stubbing it).
+
+# Glyph & unused NothingOS components (PL2 has no Glyph hardware)
+system/system_ext/app/NtThirdParty
+system/priv-app/NothingExperimental
+system/etc/sysconfig/com.nothing.experimental.xml
+system/system_ext/app/NothingProxy
+system/app/NothingPAIStub
+system/app/NothingWallpapersBasicColorStub
+
+# Unused Qualcomm aptX / XR / telemetry / carrier components
+system/system_ext/priv-app/aptxals
+system/system_ext/etc/permissions/privapp-permissions-aptxals.xml
+system/product/overlay/aptxalsOverlay.apk
+system/system_ext/app/aptxacu
+system/system_ext/app/aptxui
+system/system_ext/app/workloadclassifier
+system/system_ext/app/DeviceStatisticsService
+system/system_ext/app/embms
+system/system_ext/priv-app/xrcbservice
+system/system_ext/priv-app/xrvdservice
+system/system_ext/priv-app/dcf
+
+# Dead Dirac audio stack (zero vendor libs in /vendor/lib*/soundfx/; not installed on PL2)
+system/priv-app/NothingDiracService
+system/priv-app/NothingDiracService_DMP
+system/priv-app/DiracAudioControlService
+system/priv-app/DiracAudioControlService_DMP
+system/etc/permissions/com.dirac.acs.xml
+system/etc/permissions/se.dirac.acs.xml
+system/etc/sysconfig/preinstalled-packages-dirac.xml
+
+# Leftover overlays for deleted PersonalSafety & unused GMS stubs
+system/product/overlay/NtPersonalSafetyConfigOverlaySettings.apk
+system/product/overlay/GmsConfigOverlayPersonalSafety.apk
+system/system_ext/app/GmsEEAType4cIntegration
+system/system_ext/app/GmsSampleIntegration
+
+# Unused AOSP/Google extras
+system/app/BasicDreams
+system/app/EasterEgg
+system/app/BookmarkProvider
+system/app/PartnerBookmarksProvider
+system/app/GooglePrintRecommendationService
+system/priv-app/BuiltInPrintService
