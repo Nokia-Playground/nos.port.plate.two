@@ -1,0 +1,6 @@
+# Enable TCP BBR congestion control and FQ qdisc by default at boot
+# (CONFIG_TCP_CONG_BBR and CONFIG_NET_SCH_FQ are built into kernel 4.19 Arrow-419).
+
+on property:sys.boot_completed=1
+    write /proc/sys/net/core/default_qdisc fq
+    write /proc/sys/net/ipv4/tcp_congestion_control bbr

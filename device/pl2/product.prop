@@ -1,3 +1,5 @@
 # Device-specific properties merged into /system/product/etc/build.prop during CI build.
 # Overrides product-level ro.lmk.use_minfree_levels=true so PSI-based LMKD is active.
 ro.lmk.use_minfree_levels=false
+# PL2 uses an IPS LCD panel (stock NothingOS product/etc/build.prop reports AMOLED).
+ro.display.panel.type=IPS

@@ -3,8 +3,8 @@
 # system/priv-app/SomeBloatApp
 # system/app/UnusedApp
 
-# PL2 uses Samsung NFC (ro.boot.nfc=sec), while NothingOS NfcNci.apk is persistent
-# and crash-loops on missing com.android.nfc.NfcService$NxpNfcAdapterService.
+# Replace NothingOS NfcNci.apk (crash-loops on missing com.android.nfc.NfcService$NxpNfcAdapterService)
+# with PE13 PL2 Samsung-compatible NfcNci + JNI + com.android.nfc_extras.jar overlaid from patches/system/.
 system/app/NfcNci
 
 # Definitive Setup Wizard bypass (ro.setupwizard.mode in /system/build.prop is overridden
