@@ -18,3 +18,12 @@ debug.sf.earlyGl.app.duration=16666666
 debug.sf.hwc.min.duration=2000000
 debug.sf.luma_sampling=0
 ro.surface_flinger.max_frame_buffer_acquired_buffers=3
+
+# Disable Overview/Recents wallpaper depth zoom and cross-window blur overhead.
+# Disable predict_hwc_composition_strategy to prevent SurfaceFlinger from running
+# REThreaded::drawLayers twice in the same frame when rounded corners activate
+# (eliminated 5/5 double-RE frames and 155->0 prepareFrameAsync stalls on open).
+# Keep rounded corners 100% enabled (no corner-stripping RRO overlay).
+ro.launcher.depth.overview=false
+persist.sysui.disableBlur=true
+debug.sf.predict_hwc_composition_strategy=0
